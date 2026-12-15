@@ -9,6 +9,9 @@
 //    GET  /status   site -> worker: ?id=<paymentId> -> current payment status.
 //    POST /hook     1pay -> worker: signed webhook; on payment.paid the seller
 //                   gets a "✅ PAID" message on Telegram.
+//    POST /visit    site -> worker: one page view -> "👀 Заход на сайт" message.
+//    POST /visit-admin  owner -> worker: {action:"status"|"on"|"off", ts, sig},
+//                   sig = HMAC-SHA256(key = TG_BOT_TOKEN, msg = "action:ts") hex.
 //
 //  Secrets / variables (Cloudflare dashboard -> Worker -> Settings ->
 //  Variables and Secrets):
@@ -18,6 +21,7 @@
 //    TG_BOT_TOKEN        secret   the same Telegram bot the site already uses
 //    TG_CHAT_ID          text     6929789772
 //    SITE_URL            text     https://egolab.shop
+//    VISIT               KV binding  on/off switch for visit notifications
 //
 //  Keep PROMO_CODES and SHIPPING in sync with assets/js/config.js.
 // =============================================================================
@@ -50,6 +54,8 @@ export default {
       if (url.pathname === "/create" && req.method === "POST") return await create(req, env, url, cors);
       if (url.pathname === "/status" && req.method === "GET") return await status(env, url, cors);
       if (url.pathname === "/hook" && req.method === "POST") return await hook(req, env);
+      if (url.pathname === "/visit" && req.method === "POST") return await visit(req, env, cors);
+      if (url.pathname === "/visit-admin" && req.method === "POST") return await visitAdmin(req, env);
       if (url.pathname === "/") return new Response("EgoLab payments: OK", { headers: cors });
       return json({ error: "not_found" }, 404, cors);
     } catch (e) {
@@ -225,12 +231,80 @@ function safeEqual(a, b) {
   return r === 0;
 }
 
+// ---- POST /visit -------------------------------------------------------------
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+
+function siteOrigins(env) {
+  const site = (env.SITE_URL || "https://egolab.shop").replace(/\/$/, "");
+  return [site, site.replace("://", "://www.")];
+}
+
+function clean(v, max) {
+  return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim().slice(0, max);
+}
+
+async function visit(req, env, cors) {
+  const origin = req.headers.get("Origin") || "";
+  const local = LOCAL_ORIGIN.test(origin);
+  if (!siteOrigins(env).includes(origin) && !local) return json({ error: "forbidden" }, 403, cors);
+
+  const raw = await req.text();
+  if (raw.length > 4000) return json({ error: "too_large" }, 413, cors);
+  let b;
+  try { b = JSON.parse(raw); } catch { return json({ error: "bad_json" }, 400, cors); }
+  if (!b || typeof b !== "object") return json({ error: "bad_json" }, 400, cors);
+
+  if (env.VISIT && (await env.VISIT.get("off"))) return json({ ok: true, skipped: "off" }, 200, cors);
+  if (!env.TG_BOT_TOKEN || !env.TG_CHAT_ID) return json({ error: "not_configured" }, 500, cors);
+
+  const host = new URL(siteOrigins(env)[0]).host;
+  const test = b.test === true || local;
+  const mobile = b.mobile === true;
+  const time = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).format(new Date());
+
+  const lines = [
+    `${test ? "🧪 ТЕСТ · " : ""}👀 Заход на сайт ${host}`,
+    `📄 ${clean(b.title, 200) || "(без названия)"}`,
+    `🔗 ${clean(b.url, 500)}`,
+    `↪️ Откуда: ${clean(b.from, 300) || "напрямую"}`,
+    `${mobile ? "📱 телефон" : "💻 компьютер"}, ${clean(b.os, 40) || "ОС ?"}, ${clean(b.screen, 20)}`,
+    `🌍 ${clean(b.lang, 40)} · ${clean(b.tz, 60)}`,
+    `🕒 ${time} МСК`,
+  ];
+  const res = await fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: env.TG_CHAT_ID, text: lines.join("\n"), disable_web_page_preview: true }),
+  });
+  return json({ ok: res.ok }, res.ok ? 200 : 502, cors);
+}
+
+// ---- POST /visit-admin ---------------------------------------------------------
+async function visitAdmin(req, env) {
+  const b = await req.json().catch(() => null);
+  const action = b && String(b.action || "");
+  const ts = b && Number(b.ts);
+  if (!["status", "on", "off"].includes(action) || !Number.isFinite(ts)) return json({ error: "bad_request" }, 400, {});
+  if (Math.abs(Date.now() / 1000 - ts) > 300) return json({ error: "expired" }, 403, {});
+  if (!env.TG_BOT_TOKEN) return json({ error: "not_configured" }, 500, {});
+  const want = await hmacHex(env.TG_BOT_TOKEN, `${action}:${b.ts}`);
+  if (!safeEqual(String(b.sig || "").toLowerCase(), want)) return json({ error: "bad_signature" }, 403, {});
+  if (!env.VISIT) return json({ error: "no_kv" }, 500, {});
+
+  if (action === "on") await env.VISIT.delete("off");
+  if (action === "off") await env.VISIT.put("off", "1");
+  const enabled = !(await env.VISIT.get("off"));
+  return json({ ok: true, enabled }, 200, {});
+}
+
 function corsHeaders(req, env) {
   const origin = req.headers.get("Origin") || "";
   const site = (env.SITE_URL || "https://egolab.shop").replace(/\/$/, "");
   const allowed = [site, site.replace("://", "://www."), ...EXTRA_ORIGINS];
   const h = { "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" };
-  if (allowed.includes(origin)) h["Access-Control-Allow-Origin"] = origin;
+  if (allowed.includes(origin) || LOCAL_ORIGIN.test(origin)) h["Access-Control-Allow-Origin"] = origin;
   return h;
 }
 

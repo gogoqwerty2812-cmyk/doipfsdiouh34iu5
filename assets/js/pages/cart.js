@@ -1,7 +1,7 @@
-import { Cart } from "../store.js?v=31";
-import { SITE, SHIPPING } from "../config.js?v=31";
-import { icon, money, esc, placeholder, initTheme, mountChrome, toast, pageHero } from "../ui.js?v=31";
-import { t } from "../i18n.js?v=31";
+import { Cart } from "../store.js?v=32";
+import { SITE, SHIPPING } from "../config.js?v=32";
+import { icon, money, esc, placeholder, initTheme, mountChrome, toast, pageHero } from "../ui.js?v=32";
+import { t } from "../i18n.js?v=32";
 
 initTheme();
 

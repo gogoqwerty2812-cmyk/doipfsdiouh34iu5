@@ -1,7 +1,7 @@
-import { SITE } from "../config.js?v=31";
-import { getPublishedReviews, getPublishedSettings } from "../db.js?v=31";
-import { icon, esc, safeUrl, initTheme, mountChrome, revealOnScroll, pageHero, countUp, socialHref } from "../ui.js?v=31";
-import { getLang } from "../i18n.js?v=31";
+import { SITE } from "../config.js?v=32";
+import { getPublishedReviews, getPublishedSettings } from "../db.js?v=32";
+import { icon, esc, safeUrl, initTheme, mountChrome, revealOnScroll, pageHero, countUp, socialHref } from "../ui.js?v=32";
+import { getLang } from "../i18n.js?v=32";
 
 initTheme();
 

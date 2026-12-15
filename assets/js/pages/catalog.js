@@ -1,8 +1,8 @@
-import { SITE } from "../config.js?v=31";
-import { getPublishedProducts, getPublishedSettings, getPublishedReviews } from "../db.js?v=31";
-import { Cart } from "../store.js?v=31";
-import { icon, money, esc, placeholder, initTheme, mountChrome, revealOnScroll, toast, skeletonCards, flyToCart, catColor, sampleCornerColor, cutoutImage } from "../ui.js?v=31";
-import { t, getLang } from "../i18n.js?v=31";
+import { SITE } from "../config.js?v=32";
+import { getPublishedProducts, getPublishedSettings, getPublishedReviews } from "../db.js?v=32";
+import { Cart } from "../store.js?v=32";
+import { icon, money, esc, placeholder, initTheme, mountChrome, revealOnScroll, toast, skeletonCards, flyToCart, catColor, sampleCornerColor, cutoutImage } from "../ui.js?v=32";
+import { t, getLang } from "../i18n.js?v=32";
 
 initTheme();
 

@@ -1,7 +1,7 @@
-import { getPublishedProduct, getPublishedProducts } from "../db.js?v=31";
-import { Cart } from "../store.js?v=31";
-import { icon, money, esc, placeholder, initTheme, mountChrome, revealOnScroll, toast, qs, flyToCart, catColor, sampleCornerColor } from "../ui.js?v=31";
-import { t } from "../i18n.js?v=31";
+import { getPublishedProduct, getPublishedProducts } from "../db.js?v=32";
+import { Cart } from "../store.js?v=32";
+import { icon, money, esc, placeholder, initTheme, mountChrome, revealOnScroll, toast, qs, flyToCart, catColor, sampleCornerColor } from "../ui.js?v=32";
+import { t } from "../i18n.js?v=32";
 
 initTheme();
 

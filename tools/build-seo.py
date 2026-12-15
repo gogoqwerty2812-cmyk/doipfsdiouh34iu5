@@ -87,6 +87,7 @@ def page(*, title, description, path, body, nav, og_type="website", image=OG_IMA
   <meta name="twitter:card" content="summary_large_image">
 {ld}
   <script src="assets/js/theme-init.js?v={v}"></script>
+  <script src="assets/js/visit.js?v={v}" defer></script>
 </head>
 <body data-keep-title data-nav="{nav}">
   <main class="container section" id="app">
