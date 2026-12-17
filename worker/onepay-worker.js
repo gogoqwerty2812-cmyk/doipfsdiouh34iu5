@@ -9,7 +9,8 @@
 //    GET  /status   site -> worker: ?id=<paymentId> -> current payment status.
 //    POST /hook     1pay -> worker: signed webhook; on payment.paid the seller
 //                   gets a "✅ PAID" message on Telegram.
-//    POST /visit    site -> worker: one page view -> "👀 Заход на сайт" message.
+//    POST /visit    site -> worker: one page view -> "👀 Заход на сайт" message
+//                   (with the visitor IP and Cloudflare country/city).
 //    POST /visit-admin  owner -> worker: {action:"status"|"on"|"off", ts, sig},
 //                   sig = HMAC-SHA256(key = TG_BOT_TOKEN, msg = "action:ts") hex.
 //
@@ -271,6 +272,7 @@ async function visit(req, env, cors) {
     `↪️ Откуда: ${clean(b.from, 300) || "напрямую"}`,
     `${mobile ? "📱 телефон" : "💻 компьютер"}, ${clean(b.os, 40) || "ОС ?"}, ${clean(b.screen, 20)}`,
     `🌍 ${clean(b.lang, 40)} · ${clean(b.tz, 60)}`,
+    `🌐 IP: ${clean(req.headers.get("CF-Connecting-IP") || "?", 60)}${geo(req)}`,
     `🕒 ${time} МСК`,
   ];
   const res = await fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/sendMessage`, {
@@ -279,6 +281,14 @@ async function visit(req, env, cors) {
     body: JSON.stringify({ chat_id: env.TG_CHAT_ID, text: lines.join("\n"), disable_web_page_preview: true }),
   });
   return json({ ok: res.ok }, res.ok ? 200 : 502, cors);
+}
+
+// Country / city / provider from Cloudflare's own lookup (no extra service).
+function geo(req) {
+  const cf = req.cf || {};
+  const place = [cf.country, cf.city].filter(Boolean).map((v) => clean(v, 60)).join(", ");
+  const org = clean(cf.asOrganization, 80);
+  return [place, org].filter(Boolean).length ? ` (${[place, org].filter(Boolean).join(" · ")})` : "";
 }
 
 // ---- POST /visit-admin ---------------------------------------------------------

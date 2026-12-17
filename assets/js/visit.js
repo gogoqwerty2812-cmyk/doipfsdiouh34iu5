@@ -1,7 +1,7 @@
 // =============================================================================
 //  visit.js — one Telegram notification per page view, through the worker.
 //  Sends only on the live domain (or with ?visit-test). Stores nothing in the
-//  browser (no cookies / localStorage) and never sends the IP.
+//  browser (no cookies / localStorage). The worker adds the visitor IP itself.
 // =============================================================================
 (function () {
   "use strict";
